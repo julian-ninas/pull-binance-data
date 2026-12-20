@@ -1,45 +1,47 @@
+# Copy this file to `.env` and fill in the values. `.env` is git-ignored.
+# Do not put comments on the same line as a value.
 
-#Binance credetials
-# https://library.tradingtechnologies.com/user-setup/bi-creating-a-binance-api-key.html#:~:text=Log%20in%20to%20https%3A%2F%2F,Key%20and%20Secret%20Key%20appears.
-BINANCE_API_KEY= #your binance API key
-BINANCE_API_SECRET= #your binance Secret Key
+# --- Binance -----------------------------------------------------------------
+# Public market data (what this project pulls) works WITHOUT keys, so these can stay empty.
+# If you do use keys, create read-only ones: https://www.binance.com/en/my/settings/api-management
+BINANCE_API_KEY=
+BINANCE_API_SECRET=
+# Optional pull settings
+QUOTE_ASSET=EUR
+INITIAL_LOOKBACK_HOURS=24
+BINANCE_REQUEST_PAUSE_S=0.05
 
-#postgres credentials
+# --- Crypto database (postgres-docker-compose.yaml) ---------------------------
+CRYPTO_DB_USER=crypto
+CRYPTO_DB_PASSWORD=change-me
+CRYPTO_DB_NAME=crypto
+# Host/port as seen from the Airflow containers (container name on postgres_network)
+CRYPTO_DB_HOST=postgresdb
+CRYPTO_DB_PORT=5432
 
-POSTGRES_USER=#postgresusername
-POSTGRES_PASSWORD=#postgrespwd
+# --- pgAdmin (http://localhost:5050) ------------------------------------------
+PGADMIN_DEFAULT_EMAIL=admin@example.com
+PGADMIN_DEFAULT_PASSWORD=change-me
 
-#Postgres connection string
-CON_STRING = 'postgresql+psycopg2://admin:postgres@postgresdb:5432/postgres'
-
-
-
-#pg admin creds
-PGADMIN_DEFAULT_EMAIL=#pgadminemailaddress
-PGADMIN_DEFAULT_PASSWORD=#pgadminpwd
-
-AIRFLOW_UID=501
+# --- Airflow (http://localhost:8080) --------------------------------------------
+# 50000 is the standard Airflow user id; on Linux you may prefer `id -u`.
+AIRFLOW_UID=50000
 AIRFLOW_GID=0
 
-
-# Meta-Database
-POSTGRES_USER=#airflowpostgresusername
-POSTGRES_PASSWORD=#airflowpostgrespwd
-POSTGRES_DB=#dbname
-
-# Airflow Core
-AIRFLOW__CORE__FERNET_KEY= UKMzEm3yIuFYEq1y3-2FxPNWSVwRASpahmQ9kQfEr8E=
+# Generate your own key with:
+#   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+AIRFLOW__CORE__FERNET_KEY=UKMzEm3yIuFYEq1y3-2FxPNWSVwRASpahmQ9kQfEr8E=
 AIRFLOW__CORE__EXECUTOR=LocalExecutor
-AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=True
+# False = the DAG starts running every 5 minutes as soon as the stack is up.
+AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=False
 AIRFLOW__CORE__LOAD_EXAMPLES=False
-AIRFLOW_UID=0
 
-# Backend DB
+# Airflow metadata DB (the `postgres` service in airflow-docker-compose.yaml)
 AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres/airflow
 AIRFLOW__DATABASE__LOAD_DEFAULT_CONNECTIONS=False
 
-# Airflow Init
+# One-off init: migrate the metadata DB and create the web UI admin user
 _AIRFLOW_DB_UPGRADE=True
 _AIRFLOW_WWW_USER_CREATE=True
 _AIRFLOW_WWW_USER_USERNAME=airflow
-_AIRFLOW_WWW_USER_PASSWORD=airflow
+_AIRFLOW_WWW_USER_PASSWORD=change-me

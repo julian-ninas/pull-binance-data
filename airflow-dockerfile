@@ -1,3 +1,6 @@
-FROM apache/airflow:latest-python3.9
+# Pinned to the same Airflow version the DAG code was written for.
+# (`latest-python3.9` now resolves to Airflow 3.x, which breaks the DAG.)
+FROM apache/airflow:2.6.1-python3.9
+
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt

@@ -1,22 +1,21 @@
----
-version: '3.4'
-
 x-common:
   &common
   build:
     context: .
     dockerfile: airflow-dockerfile
-  user: "${AIRFLOW_UID}:0"
-  env_file: 
+  image: pull-binance-airflow:local
+  user: "${AIRFLOW_UID:-50000}:0"
+  env_file:
     - .env
   volumes:
     - ./dags:/opt/airflow/dags
     - ./logs:/opt/airflow/logs
     - ./plugins:/opt/airflow/plugins
-    - /var/run/docker.sock:/var/run/docker.sock
-
+    - ./tests:/opt/airflow/tests
   networks:
     - postgresair
+    # lets the DAG reach the crypto database (host name: postgresdb)
+    - postgres_network
 
 x-depends-on:
   &depends-on
@@ -27,17 +26,23 @@ x-depends-on:
       condition: service_completed_successfully
 
 services:
+  # Airflow's own metadata database (not the crypto data).
   postgres:
     image: postgres:13
     container_name: postgres
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "airflow"]
       interval: 5s
       retries: 5
     env_file:
       - .env
+    environment:
+      # Must match AIRFLOW__DATABASE__SQL_ALCHEMY_CONN in .env
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
     networks:
       - postgresair
 
@@ -47,7 +52,7 @@ services:
     command: scheduler
     restart: on-failure
     ports:
-      - "8793:8793"
+      - "127.0.0.1:8793:8793"
 
   webserver:
     <<: [*common, *depends-on]
@@ -55,25 +60,24 @@ services:
     restart: always
     command: webserver
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
       interval: 30s
       timeout: 30s
       retries: 5
-    networks:
-      - postgresair
-  
+
+  # One-off job: migrates the metadata DB and creates the admin user
+  # (driven by _AIRFLOW_DB_UPGRADE / _AIRFLOW_WWW_USER_* in .env).
   airflow-init:
     <<: *common
     container_name: airflow-init
-    entrypoint: /bin/bash
-    command:
-      - -c
-      - |
-        mkdir -p /sources/logs /sources/dags /sources/plugins
-        chown -R "${AIRFLOW_UID}:0" /sources/{logs,dags,plugins}
-        exec /entrypoint airflow version
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: version
+
 networks:
   postgresair:
-
+  postgres_network:
+    external: true
